@@ -1,0 +1,3 @@
+lxml
+docx2pdf
+tkinterdnd2

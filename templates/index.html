@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DOCX → PDF Cleaner</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #1a1a2e;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.10);
+      padding: 48px 40px;
+      width: 480px;
+      max-width: 96vw;
+      text-align: center;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: #1a1a2e;
+    }
+
+    .subtitle {
+      font-size: 0.875rem;
+      color: #6b7280;
+      margin-bottom: 32px;
+      line-height: 1.5;
+    }
+
+    /* Drop zone */
+    #drop-zone {
+      border: 2px dashed #d1d5db;
+      border-radius: 12px;
+      padding: 40px 24px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+    }
+
+    #drop-zone.drag-over {
+      border-color: #4f46e5;
+      background: #eef2ff;
+    }
+
+    #drop-zone .icon {
+      font-size: 2.5rem;
+      margin-bottom: 12px;
+      display: block;
+    }
+
+    #drop-zone p {
+      font-size: 0.9rem;
+      color: #6b7280;
+      line-height: 1.5;
+    }
+
+    #drop-zone strong {
+      color: #4f46e5;
+    }
+
+    #file-input {
+      display: none;
+    }
+
+    /* File selected state */
+    #file-info {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-top: 16px;
+      text-align: left;
+    }
+
+    #file-info .file-icon {
+      font-size: 1.6rem;
+      flex-shrink: 0;
+    }
+
+    #file-info .file-name {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: #111827;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #file-info .file-size {
+      font-size: 0.75rem;
+      color: #9ca3af;
+      margin-top: 2px;
+    }
+
+    /* Process button */
+    #process-btn {
+      display: none;
+      width: 100%;
+      margin-top: 20px;
+      padding: 14px;
+      background: #4f46e5;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    #process-btn:hover { background: #4338ca; }
+    #process-btn:active { transform: scale(0.98); }
+    #process-btn:disabled { background: #a5b4fc; cursor: not-allowed; }
+
+    /* Status / spinner */
+    #status {
+      display: none;
+      margin-top: 20px;
+      font-size: 0.875rem;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      border: 2px solid #e5e7eb;
+      border-top-color: #4f46e5;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Success / error banners */
+    .banner {
+      display: none;
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-top: 20px;
+      font-size: 0.875rem;
+      text-align: left;
+    }
+
+    .banner.success {
+      background: #f0fdf4;
+      border: 1px solid #86efac;
+      color: #166534;
+    }
+
+    .banner.error {
+      background: #fef2f2;
+      border: 1px solid #fca5a5;
+      color: #991b1b;
+    }
+
+    /* Reset link */
+    #reset-btn {
+      display: none;
+      margin-top: 16px;
+      background: none;
+      border: none;
+      color: #6b7280;
+      font-size: 0.8rem;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    #reset-btn:hover { color: #374151; }
+
+    /* What it does section */
+    .steps {
+      margin-top: 32px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .step {
+      flex: 1;
+      background: #f9fafb;
+      border-radius: 10px;
+      padding: 12px 8px;
+      font-size: 0.75rem;
+      color: #6b7280;
+      line-height: 1.4;
+    }
+
+    .step .step-icon { font-size: 1.2rem; margin-bottom: 6px; display: block; }
+    .step strong { display: block; color: #374151; margin-bottom: 2px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>DOCX → PDF Cleaner</h1>
+    <p class="subtitle">
+      Drop a Word document to accept all tracked changes,<br>
+      remove comments, and export as a clean PDF.
+    </p>
+
+    <div id="drop-zone">
+      <span class="icon">📄</span>
+      <p><strong>Click to browse</strong> or drag &amp; drop your file here</p>
+      <p style="margin-top:6px; font-size:0.8rem;">.docx files only</p>
+      <input type="file" id="file-input" accept=".docx" />
+    </div>
+
+    <div id="file-info">
+      <span class="file-icon">📝</span>
+      <div style="min-width:0">
+        <div class="file-name" id="file-name-text"></div>
+        <div class="file-size" id="file-size-text"></div>
+      </div>
+    </div>
+
+    <button id="process-btn">Convert to PDF</button>
+
+    <div id="status">
+      <span class="spinner"></span>
+      Processing — accepting changes and removing comments…
+    </div>
+
+    <div class="banner success" id="success-banner">
+      ✅ Done! Your PDF has been downloaded.
+    </div>
+
+    <div class="banner error" id="error-banner"></div>
+
+    <button id="reset-btn">Process another file</button>
+
+    <div class="steps">
+      <div class="step">
+        <span class="step-icon">✅</span>
+        <strong>Accept changes</strong>
+        All tracked insertions &amp; deletions resolved
+      </div>
+      <div class="step">
+        <span class="step-icon">🗑️</span>
+        <strong>Remove comments</strong>
+        All comment annotations cleared
+      </div>
+      <div class="step">
+        <span class="step-icon">📑</span>
+        <strong>Export PDF</strong>
+        Clean, final PDF via Microsoft Word
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const dropZone   = document.getElementById('drop-zone');
+    const fileInput  = document.getElementById('file-input');
+    const fileInfo   = document.getElementById('file-info');
+    const fileNameEl = document.getElementById('file-name-text');
+    const fileSizeEl = document.getElementById('file-size-text');
+    const processBtn = document.getElementById('process-btn');
+    const statusEl   = document.getElementById('status');
+    const successEl  = document.getElementById('success-banner');
+    const errorEl    = document.getElementById('error-banner');
+    const resetBtn   = document.getElementById('reset-btn');
+
+    let selectedFile = null;
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    function setFile(file) {
+      if (!file) return;
+      if (!file.name.toLowerCase().endsWith('.docx')) {
+        showError('Please select a .docx file.');
+        return;
+      }
+      selectedFile = file;
+      fileNameEl.textContent = file.name;
+      fileSizeEl.textContent = formatBytes(file.size);
+      fileInfo.style.display = 'flex';
+      processBtn.style.display = 'block';
+      successEl.style.display = 'none';
+      errorEl.style.display = 'none';
+      resetBtn.style.display = 'none';
+    }
+
+    function showError(msg) {
+      errorEl.textContent = '❌ ' + msg;
+      errorEl.style.display = 'block';
+      resetBtn.style.display = 'block';
+      statusEl.style.display = 'none';
+      processBtn.disabled = false;
+    }
+
+    function reset() {
+      selectedFile = null;
+      fileInput.value = '';
+      fileInfo.style.display = 'none';
+      processBtn.style.display = 'none';
+      processBtn.disabled = false;
+      statusEl.style.display = 'none';
+      successEl.style.display = 'none';
+      errorEl.style.display = 'none';
+      resetBtn.style.display = 'none';
+    }
+
+    // Click to browse
+    dropZone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files[0]) setFile(fileInput.files[0]);
+    });
+
+    // Drag & drop
+    dropZone.addEventListener('dragover', e => {
+      e.preventDefault();
+      dropZone.classList.add('drag-over');
+    });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+    dropZone.addEventListener('drop', e => {
+      e.preventDefault();
+      dropZone.classList.remove('drag-over');
+      const file = e.dataTransfer.files[0];
+      if (file) setFile(file);
+    });
+
+    // Process
+    processBtn.addEventListener('click', async () => {
+      if (!selectedFile) return;
+
+      processBtn.disabled = true;
+      statusEl.style.display = 'block';
+      successEl.style.display = 'none';
+      errorEl.style.display = 'none';
+
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+
+      try {
+        const response = await fetch('/process', { method: 'POST', body: formData });
+
+        if (!response.ok) {
+          const data = await response.json();
+          showError(data.error || 'An unexpected error occurred.');
+          return;
+        }
+
+        // Trigger download
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const disposition = response.headers.get('Content-Disposition') || '';
+        const match = disposition.match(/filename="?([^"]+)"?/);
+        a.download = match ? match[1] : 'output_final.pdf';
+        a.href = url;
+        a.click();
+        URL.revokeObjectURL(url);
+
+        statusEl.style.display = 'none';
+        successEl.style.display = 'block';
+        resetBtn.style.display = 'block';
+        processBtn.disabled = false;
+
+      } catch (err) {
+        showError('Network error — is the server running?');
+      }
+    });
+
+    resetBtn.addEventListener('click', reset);
+  </script>
+</body>
+</html>
